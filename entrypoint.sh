@@ -214,7 +214,7 @@ then
         exit 0
     fi
     # already a pre-release available, bump it
-    if [[ "$pre_tag" =~ $new ]] && [[ "$pre_tag" =~ $suffix ]]
+    if [[ ! "$pre_tag" =~ $tag ]] && [[ "$pre_tag" =~ $suffix ]]
     then
         new=${tagPrefix}$(semver -i prerelease "${pre_tag}" --preid "${suffix}")
         echo -e "Bumping ${suffix} pre-tag ${pre_tag}. New pre-tag ${new}"
