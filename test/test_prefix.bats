@@ -124,3 +124,61 @@ run_entry() {
   assert_line "Bumping tag infra/1.7.0 - New tag infra/1.8.0"
   refute_line "Bumping tag 2.1.0 - New tag 2.2.0"
 }
+
+@test "Bumps correctly prerelease on new version with existing prereleases" {
+  # Arrange
+  export SOURCE="$SOURCE"
+  export DRY_RUN="true"
+  export PRERELEASE="true"
+  export PRERELEASE_SUFFIX=rc
+  export RELEASE_BRANCHES=moin
+  export DEFAULT_BUMP=major
+  git tag "1.0.0" && git commit -m "previous-version" --allow-empty >/dev/null
+  git tag "2.0.0-rc.0" && git commit -m "new-version-prerelease" --allow-empty >/dev/null
+
+
+  # Act
+  run run_entry
+
+  # Assert
+  assert_success
+  assert_line "Bumping rc pre-tag 2.0.0-rc.0. New pre-tag 2.0.0-rc.1"
+}
+
+@test "Bumps correctly prerelease on new version without existing prereleases" {
+  # Arrange
+  export SOURCE="$SOURCE"
+  export DRY_RUN="true"
+  export PRERELEASE="true"
+  export PRERELEASE_SUFFIX=rc
+  export RELEASE_BRANCHES=moin
+  export DEFAULT_BUMP=major
+  git tag "1.0.0" && git commit -m "previous-version" --allow-empty >/dev/null
+
+
+  # Act
+  run run_entry
+
+  # Assert
+  assert_success
+  assert_line "Setting rc pre-tag  - With pre-tag 2.0.0-rc.0"
+}
+
+@test "Bumps correctly tag with existing prereleases" {
+  # Arrange
+  export SOURCE="$SOURCE"
+  export DRY_RUN="true"
+  export PRERELEASE_SUFFIX=rc
+  export RELEASE_BRANCHES=moin
+  export DEFAULT_BUMP=major
+  git tag "1.0.0" && git commit -m "previous-version" --allow-empty >/dev/null
+  git tag "2.0.0-rc.0" && git commit -m "new-version-prerelease" --allow-empty >/dev/null
+
+
+  # Act
+  run run_entry
+
+  # Assert
+  assert_success
+  assert_line "Bumping tag 1.0.0 - New tag 2.0.0"
+}
