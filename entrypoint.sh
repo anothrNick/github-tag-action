@@ -25,6 +25,8 @@ branch_history=${BRANCH_HISTORY:-compare}
 force_without_changes=${FORCE_WITHOUT_CHANGES:-false}
 force_without_changes_pre=${FORCE_WITHOUT_CHANGES:-false}
 tag_message=${TAG_MESSAGE:-""}
+tag_from_branch=${TAG_FROM_BRANCH:-false}
+branch_version_regex=${BRANCH_VERSION_REGEX:-'release[/-]([0-9]+\.[0-9]+\.[0-9]+)'}
 
 # since https://github.blog/2022-04-12-git-security-vulnerability-announced/ runner uses?
 git config --global --add safe.directory /github/workspace
@@ -54,6 +56,8 @@ echo -e "\tBRANCH_HISTORY: ${branch_history}"
 echo -e "\tFORCE_WITHOUT_CHANGES: ${force_without_changes}"
 echo -e "\tFORCE_WITHOUT_CHANGES_PRE: ${force_without_changes_pre}"
 echo -e "\tTAG_MESSAGE: ${tag_message}"
+echo -e "\tTAG_FROM_BRANCH: ${tag_from_branch}"
+echo -e "\tBRANCH_VERSION_REGEX: ${branch_version_regex}"
 
 # verbose, show everything
 if $verbose
@@ -174,6 +178,44 @@ then
 else
   current_tag="$(echo ${tag}| sed "s;${tagPrefix};;g")"
 fi
+if $tag_from_branch
+then
+    # Derive the tag verbatim from the release version embedded in the branch name.
+    # Source the merge/squash HEAD commit message first, then fall back to the
+    # current branch name (covers running directly on a release/X.Y.Z branch).
+    head_msg="$(git show -s --format=%B)"
+    branch_version=""
+    shopt -s nocasematch # mirror the case-insensitive intent of grep -i
+    for candidate in "$head_msg" "$current_branch"; do
+        if [[ "$candidate" =~ $branch_version_regex ]]
+        then
+            branch_version="${BASH_REMATCH[1]}"
+            break
+        fi
+    done
+    shopt -u nocasematch
+    if [ -z "$branch_version" ]
+    then
+        echo "::error::TAG_FROM_BRANCH is enabled but no version matching '${branch_version_regex}' was found."
+        echo "::error::Checked the merge commit message and current branch ('${current_branch}')."
+        echo "::error::A rebase-merge drops the branch name; use a merge commit or squash-merge so 'release/X.Y.Z' is recoverable."
+        exit 1
+    fi
+    new="${tagPrefix}${branch_version}"
+    # derive which part changed for the "part" output (informational); pure bash, no semver dep
+    IFS=. read -r cur_major cur_minor _ <<< "${current_tag}"
+    IFS=. read -r new_major new_minor _ <<< "${branch_version}"
+    if [ "${new_major}" != "${cur_major}" ]
+    then
+        part="major"
+    elif [ "${new_minor}" != "${cur_minor}" ]
+    then
+        part="minor"
+    else
+        part="patch"
+    fi
+    echo -e "Bumping tag ${tag} - New tag ${new}"
+else
 case "$log" in
     *$major_string_token* ) new=${tagPrefix}$(semver -i major "${current_tag}"); part="major";;
     *$minor_string_token* ) new=${tagPrefix}$(semver -i minor "${current_tag}"); part="minor";;
@@ -225,6 +267,7 @@ then
     part="pre-$part"
 else
     echo -e "Bumping tag ${tag} - New tag ${new}"
+fi
 fi
 
 # as defined in readme if CUSTOM_TAG is used any semver calculations are irrelevant.
