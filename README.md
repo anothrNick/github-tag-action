@@ -77,6 +77,8 @@ Is recommended to use on `pull_request` instead of on commit to master/main.
 
 _NOTE: set the fetch-depth for `actions/checkout@v2` or newer to be sure you retrieve all commits to look for the semver commit message._
 
+_NOTE: `actions/checkout@v6` changed how it stores the token — it now persists credentials under `$RUNNER_TEMP` rather than the local git config, which a Docker container action like this one cannot read by default. If you use `checkout@v6`, set `persist-credentials: true` (and use an Actions runner ≥ v2.329.0), **or** set `GIT_API_TAGGING: true` (the default) so tags are pushed via the GitHub API instead of `git push`. See issues [#350](https://github.com/anothrNick/github-tag-action/issues/350) / [#352](https://github.com/anothrNick/github-tag-action/issues/352) / [#358](https://github.com/anothrNick/github-tag-action/issues/358)._
+
 ### Options
 
 **Environment Variables**
