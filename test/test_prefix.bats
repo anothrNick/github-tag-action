@@ -124,3 +124,18 @@ run_entry() {
   assert_line "Bumping tag infra/1.7.0 - New tag infra/1.8.0"
   refute_line "Bumping tag 2.1.0 - New tag 2.2.0"
 }
+
+@test "Explicit TAG_PREFIX takes precedence over legacy WITH_V" {
+  export SOURCE="$SOURCE"
+  export DRY_RUN="true"
+  export WITH_V="true"
+  export TAG_PREFIX="release/"
+  git tag "release/1.2.3"
+  git tag "v8.0.0"
+  git commit -m "bump" --allow-empty >/dev/null
+
+  run run_entry
+
+  assert_success
+  assert_line "Bumping tag release/1.2.3 - New tag release/1.3.0"
+}
